@@ -21,7 +21,14 @@ docker compose build
 docker compose run --rm downloader "https://www.cda.pl/video/ID"
 ```
 
-Pliki trafiają do `downloads/`. W Dockerze katalog jest montowany z hosta.
+Pliki trafiają do `downloads/`. W Dockerze katalog jest montowany z hosta. Na Linuksie utwórz go i uruchom kontener z UID/GID swojego użytkownika, aby uniknąć błędu uprawnień:
+
+```sh
+mkdir -p downloads
+VIDEO_UID=$(id -u) VIDEO_GID=$(id -g) docker compose run --rm downloader URL
+```
+
+W Windows (Docker Desktop) utwórz katalog `downloads` przed uruchomieniem. Aktualizacja zależności: `docker compose build --no-cache` lub lokalnie `python -m pip install --upgrade -r requirements.txt`.
 
 ## Opcje
 
@@ -35,7 +42,7 @@ python downloader.py URL --engine browser --headed --wait 45
 python downloader.py URL --output ./downloads
 ```
 
-Domyślnie `auto` próbuje yt-dlp, a po niepowodzeniu rozpoznania publicznego materiału uruchamia Chromium. Tryb `browser` wykrywa MP4/WebM oraz manifesty HLS/DASH w odpowiedziach HTTP i przekazuje wybrany adres do yt-dlp. Jeżeli jest kilka kandydatów, wybierz numer; w trybie nieinteraktywnym użyj `--candidate`. Numery mogą się zmienić pomiędzy uruchomieniami. Lista kandydatów nie oznacza, że każdy jest właściwym filmem (np. reklamy). `--headed` umożliwia ręczne uruchomienie odtwarzacza lokalnie, nie w domyślnym kontenerze bez ekranu. Nie importujemy cookies ani tokenów autoryzacji z przeglądarki. `--format` dotyczy formatów yt-dlp, `--height` ogranicza rozdzielczość, a nie wymusza transkodowania.
+Domyślnie `auto` próbuje yt-dlp, a po niepowodzeniu rozpoznania publicznego materiału uruchamia Chromium. Tryb `browser` wykrywa MP4/WebM oraz manifesty HLS/DASH w odpowiedziach HTTP i przekazuje wybrany adres do yt-dlp. Jeżeli jest kilka kandydatów, wybierz numer; w trybie nieinteraktywnym użyj `--candidate`. Podanie `--candidate` wymusza tryb browser. Numery mogą się zmienić pomiędzy uruchomieniami. Lista kandydatów nie oznacza, że każdy jest właściwym filmem (np. reklamy). `--headed` umożliwia ręczne uruchomienie odtwarzacza lokalnie, nie w domyślnym kontenerze bez ekranu. Nie importujemy cookies ani tokenów autoryzacji z przeglądarki. `--format` dotyczy formatów yt-dlp, `--height` ogranicza znaną rozdzielczość, a nie wymusza transkodowania.
 
 ## Ograniczenia
 
