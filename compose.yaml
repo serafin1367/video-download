@@ -1,0 +1,9 @@
+services:
+  downloader:
+    build: .
+    init: true
+    shm_size: "512mb"
+    volumes:
+      - ./downloads:/app/downloads
+    stdin_open: true
+    tty: true
