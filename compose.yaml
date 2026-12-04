@@ -2,6 +2,9 @@ services:
   downloader:
     build: .
     init: true
+    user: "${VIDEO_UID:-10001}:${VIDEO_GID:-10001}"
+    environment:
+      HOME: /tmp
     shm_size: "512mb"
     volumes:
       - ./downloads:/app/downloads
