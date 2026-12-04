@@ -272,6 +272,8 @@ def parse_args(argv=None):
         parser.error("--wait musi być w zakresie 1–180 s")
     if args.candidate is not None and args.engine == "yt-dlp":
         parser.error("--candidate dotyczy trybu browser/auto")
+    if args.candidate is not None:
+        args.engine = "browser"
     return args
 
 
