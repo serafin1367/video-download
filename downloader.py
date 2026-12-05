@@ -6,6 +6,7 @@ import re
 import sys
 import time
 from urllib.parse import urlsplit
+from drive_downloader import is_drive_url, run_drive
 
 
 class Blocked(RuntimeError):
@@ -254,7 +255,7 @@ def download(url, args, candidate=None):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", type=validate_url)
-    parser.add_argument("--engine", choices=("auto", "yt-dlp", "browser"), default="auto")
+    parser.add_argument("--engine", choices=("auto", "yt-dlp", "browser", "gdown"), default="auto")
     parser.add_argument("--output", default="downloads")
     quality = parser.add_mutually_exclusive_group()
     quality.add_argument("--height", type=int)
@@ -263,6 +264,9 @@ def parse_args(argv=None):
     parser.add_argument("--candidate", type=int)
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--wait", type=int, default=20)
+    parser.add_argument("--recursive", action="store_true", help="Google Drive: include subfolders")
+    parser.add_argument("--video-only", action="store_true", help="Google Drive: filter by video extension")
+    parser.add_argument("--skip-existing", action="store_true", help="Google Drive: skip existing nonempty files and resume partial downloads")
     args = parser.parse_args(argv)
     if args.height is not None and args.height < 1:
         parser.error("--height musi być dodatnie")
@@ -270,6 +274,15 @@ def parse_args(argv=None):
         parser.error("--candidate musi być dodatnie")
     if not 1 <= args.wait <= 180:
         parser.error("--wait musi być w zakresie 1–180 s")
+    if args.engine == "auto" and is_drive_url(args.url):
+        args.engine = "gdown"
+    if args.engine == "gdown":
+        if not is_drive_url(args.url):
+            parser.error("--engine gdown wymaga adresu drive.google.com")
+        if args.height is not None or args.format is not None or args.candidate is not None or args.headed:
+            parser.error("Google Drive pobiera oryginały; opcje jakości i Chromium nie są obsługiwane")
+    elif args.recursive or args.video_only or args.skip_existing:
+        parser.error("--recursive, --video-only i --skip-existing dotyczą Google Drive")
     if args.candidate is not None and args.engine == "yt-dlp":
         parser.error("--candidate dotyczy trybu browser/auto")
     if args.candidate is not None:
@@ -280,6 +293,9 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     try:
+        if args.engine == "gdown":
+            run_drive(args)
+            return 0
         if args.engine != "browser":
             try:
                 info = probe_video(args.url, args)

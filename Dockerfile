@@ -8,6 +8,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certi
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 downloader \
     && mkdir -p /app/downloads && chown downloader:downloader /app/downloads
-COPY downloader.py .
+COPY downloader.py drive_downloader.py .
 USER downloader
 ENTRYPOINT ["python", "/app/downloader.py"]

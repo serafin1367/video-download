@@ -1,6 +1,6 @@
 # Video Downloader
 
-CLI w Pythonie do pobierania materiałów wideo, do których użytkownik ma uprawnienia. Obsługuje yt-dlp, wykrywanie publicznych strumieni w Chromium oraz FFmpeg. Nie obsługuje obchodzenia DRM ani ograniczeń dostępu.
+CLI w Pythonie do pobierania materiałów wideo, do których użytkownik ma uprawnienia. Obsługuje yt-dlp, wykrywanie publicznych strumieni w Chromium, FFmpeg oraz Google Drive (gdown). Nie obsługuje obchodzenia DRM ani ograniczeń dostępu.
 
 ## Uruchomienie lokalne
 
@@ -41,13 +41,17 @@ python downloader.py "URL" [OPCJE]
 
 | Parametr | Domyślnie | Znaczenie |
 |---|---|---|
-| `URL` | wymagany | Adres HTTP/HTTPS pojedynczego filmu, pliku lub manifestu. |
-| `--engine auto` | auto | Najpierw yt-dlp, następnie Chromium wyłącznie w przypadku obsługiwanego błędu rozpoznawania źródła. Nie ponawia automatycznie po błędzie samego pobierania. |
+| `URL` | wymagany | Adres HTTP/HTTPS pojedynczego filmu, pliku, manifestu lub folderu Google Drive. |
+| `--engine auto` | auto | Dla drive.google.com wybiera gdown; w pozostałych przypadkach najpierw yt-dlp, następnie Chromium wyłącznie w przypadku obsługiwanego błędu rozpoznawania źródła. Nie ponawia automatycznie po błędzie samego pobierania. |
 | `--engine yt-dlp` | — | Używa wyłącznie yt-dlp, bez mechanizmu przeglądarkowego. |
 | `--engine browser` | — | Uruchamia Chromium, wykrywa strumienie MP4, WebM, HLS i DASH w odpowiedziach HTTP, a wybrane źródło przekazuje do yt-dlp. |
+| `--engine gdown` | automatycznie dla Drive | Pobieranie oryginalnych plików i folderów Google Drive. |
+| `--recursive` | wyłączony | Google Drive: uwzględnia podfoldery i zachowuje ich strukturę. |
+| `--video-only` | wyłączony | Google Drive: filtruje po rozszerzeniu pliku (np. MP4, MKV, AVI, WebM). |
+| `--skip-existing` | wyłączony | Google Drive: pomija istniejące niepuste pliki i próbuje wznowić częściowe transfery. |
 | `--height N` | brak limitu | Ogranicza znaną wysokość obrazu do N pikseli, np. 720 lub 1080. Dopuszcza również formaty o nieznanej wysokości. Nie transkoduje filmu. |
 | `--format ID` | automatycznie | Identyfikator lub selektor formatu yt-dlp. Nie można łączyć z --height. |
-| `--list` | wyłączony | Wyświetla formaty yt-dlp lub kandydatów Chromium bez pobierania. |
+| `--list` | wyłączony | Wyświetla formaty yt-dlp, kandydatów Chromium lub listę plików Google Drive bez pobierania. |
 | `--candidate N` | brak | Wybiera źródło Chromium o numerze N (od 1). Wymusza silnik browser, nie można łączyć z --engine yt-dlp. |
 | `--wait N` | 20 | Czas obserwacji ruchu sieciowego po nawigacji, od 1 do 180 sekund; dotyczy Chromium. |
 | `--headed` | wyłączony | Wyświetla okno Chromium, umożliwiając ręczne uruchomienie filmu. Wymaga środowiska graficznego; standardowy Docker go nie zapewnia. |
@@ -132,6 +136,50 @@ git pull
 docker compose build --no-cache
 ```
 
+## Google Drive
+
+Obsługiwane są pojedyncze pliki oraz adresy folderów (drive.google.com).
+Silnik auto wybiera gdown automatycznie. Wymagany jest dostęp do materiału bez logowania i uprawnienie do pobrania. Program nie importuje cookies, nie omija zakazów pobierania ani limitów Google.
+
+Po aktualizacji:
+
+```powershell
+git pull
+docker compose build
+```
+
+Sprawdzenie zawartości folderu bez pobierania filmów:
+
+```powershell
+docker compose run --rm downloader "https://drive.google.com/drive/folders/FOLDER_ID" --list --recursive --video-only
+```
+
+Pobranie wszystkich plików wideo, również w podfolderach:
+
+```powershell
+docker compose run --rm downloader "https://drive.google.com/drive/folders/FOLDER_ID" --recursive --video-only --skip-existing --output "/app/downloads/Nazwa anime"
+```
+
+Pojedynczy plik:
+
+```powershell
+docker compose run --rm downloader "https://drive.google.com/file/d/FILE_ID/view" --engine gdown --skip-existing --output "/app/downloads/Nazwa anime"
+```
+
+Lokalnie użyj tych samych argumentów z `python downloader.py` i ścieżką lokalną, np. `--output "./downloads/Nazwa anime"`.
+
+### Zasady pobierania
+
+- Domyślnie pobierane są wszystkie zwykłe pliki z głównego poziomu folderu. Opcja --recursive uwzględnia podfoldery; gdown może odczytywać ich metadane także bez tej opcji.
+- Katalog --output jest katalogiem głównym pobierania. Oryginalne nazwy i względna struktura podfolderów są zachowywane, o ile nazwy są bezpieczne na Windows i Linux.
+- --video-only stosuje filtr rozszerzeń, nie analizuje MIME ani zawartości; filmy bez rozpoznawalnego rozszerzenia zostaną pominięte.
+- --skip-existing pomija niepuste pliki według ścieżki, bez porównania sum kontrolnych lub rozmiarów z Google Drive. Bez tej opcji istniejący plik powoduje błąd zamiast nadpisania. Puste pliki docelowe należy usunąć ręcznie po sprawdzeniu.
+- --list nie pobiera treści filmów ani nie tworzy katalogu docelowego.
+- Google Drive zwraca oryginalny plik, bez wyboru jakości i konwersji; --height, --format, --candidate i --headed nie są obsługiwane przez gdown.
+- Pobieranie jest sekwencyjne; błędy pojedynczych transferów są podsumowywane, a proces zwraca kod 1, jeżeli którykolwiek transfer się nie uda.
+- Parametr resourcekey jest zachowywany w przekazanym URL, lecz gdown 6.4.2 nie przekazuje klucza folderu do własnego mechanizmu listowania. Folder wymagający klucza może nie działać. Należy wtedy skorzystać z oficjalnej metody Google Drive lub poprosić właściciela o odpowiednie udostępnienie; nie usuwaj zabezpieczeń.
+- Nie wszystkie typy Google Docs, skróty, foldery i udostępnienia są obsługiwane. Limity lub zmiany Google mogą uniemożliwić pobieranie. Nie zweryfikowano integracyjnie wszystkich wariantów.
+
 ## Rozwiązywanie problemów
 
 | Objaw | Zalecane działanie |
@@ -159,4 +207,4 @@ Uruchom w katalogu repozytorium:
 python -m unittest discover -s tests -v
 ```
 
-Testy jednostkowe obejmują rozpoznawanie typów strumieni, walidację URL, wybór formatu, wybór kandydata oraz działanie fallbacku i odmowę przy wykrytej ochronie. Nie zastępują testów integracyjnych pobierania z konkretnego serwisu.
+Testy jednostkowe obejmują rozpoznawanie typów strumieni, walidację URL, wybór formatu, wybór kandydata oraz działanie fallbacku i odmowę przy wykrytej ochronie. Testy Google Drive z mockami obejmują routing, filtrowanie, listowanie, zapis, pomijanie i błędy. Nie zastępują testów integracyjnych pobierania z konkretnego serwisu.
